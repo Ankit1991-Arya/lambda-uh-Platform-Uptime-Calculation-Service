@@ -1,0 +1,41 @@
+{
+  "name": "nodejs",
+  "version": "1.0.0",
+  "description": "packages for api to create uptime api's",
+  "main": "index.js",
+  "scripts": {
+    "test": "mocha ./test/**/*.test.js",
+    "lint:js": "eslint --ext .js --config .eslintrc.json --report-unused-disable-directives --color -f stylish --max-warnings 0",
+    "lint:fix": "eslint --fix",
+    "precommit": "lint-staged",
+    "prepare": "husky install"
+  },
+  "lint-staged": {
+    "{scheduled-lambda,source}/**/*.{js,json}": [
+      "npm run lint:js"
+    ]
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.777.0",
+    "@aws-sdk/client-lambda": "^3.777.0",
+    "@aws-sdk/client-s3": "^3.779.0",
+    "@aws-sdk/lib-dynamodb": "^3.778.0",
+    "axios": "^1.8.4",
+    "moment": "^2.30.1",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "chai": "^5.2.0",
+    "eslint": "^8.57.1",
+    "eslint-config-airbnb-base": "^15.0.0",
+    "eslint-config-prettier": "^10.1.1",
+    "eslint-plugin-prettier": "^5.2.5",
+    "mocha": "^11.1.0",
+    "prettier": "^3.5.3",
+    "sinon": "^20.0.0",
+    "husky": "^8.0.0",
+    "lint-staged": "^13.0.3"
+  }
+}

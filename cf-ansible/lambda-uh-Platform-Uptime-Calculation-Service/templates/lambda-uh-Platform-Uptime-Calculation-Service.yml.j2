@@ -1,0 +1,115 @@
+AWSTemplateFormatVersion: 2010-09-09
+Transform: "AWS::LanguageExtensions"
+Description: "CXone uh-lambda-uptime-callback stack"
+
+Parameters:
+  SourceCodeBucket:
+    Description: S3 bucket with lambda source code
+    Type: String
+    Default: {{cf_bucket}}
+
+Resources:
+  # SSM Parameter Store
+  SSMParameter:
+    Type: AWS::SSM::Parameter 
+    Properties:
+      Name: "/uptime/lambda/config"
+      Type: String
+      Value: {{ssm_parameter_values}}
+      Description: "JSON configuration for Lambda function"
+      Tags:
+        - Key: Product
+          Value: {{product_tag}}
+        - Key: Service
+          Value: {{service_tag}}
+        - Key: ApplicationOwner
+          Value: {{application_owner_tag}}
+        - Key: InfrastructureOwner 
+          Value: {{infrastructure_owner_tag}}
+
+  UptimeMonitorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: {{lambda_name}}-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      Policies:
+        - PolicyName: UptimeMonitorLogAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cloudwatch:GetMetricData
+                  - cloudwatch:GetMetricStatistics
+                  - cloudwatch:ListMetrics
+                Resource: "*"
+
+        - PolicyName: UptimeMonitorLambdaAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:GetFunction
+                  - lambda:InvokeFunction
+                  - lambda:CreateFunction
+                  - lambda:ListFunctions
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - lambda:CreateEventSourceMapping
+                Resource: "*"
+
+        - PolicyName: UptimeMonitorBasicExecutionAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: "*"
+          
+        - PolicyName: 'UptimeSSMPolicyAccess'
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: 'Allow'
+                Action:
+                  - ssm:GetParameter
+                  - ssm:PutParameter
+                  - ssm:GetParametersByPath
+                  - ssm:DescribeParameters
+                Resource: '*'
+
+  UptimeMonitorFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: {{lambda_name}}
+      Description: "Interaction Monitor Role"
+      Handler: src/index.handler
+      Runtime: nodejs20.x
+      Timeout: 120
+      Role: !GetAtt UptimeMonitorRole.Arn
+      Code:
+        S3Bucket: !Ref SourceCodeBucket
+        S3Key: "{{s3_directory}}/{{lambda_archive}}"
+      Tags:
+        - Key: Product
+          Value: {{product_tag}}
+        - Key: Service
+          Value: {{service_tag}}
+        - Key: ApplicationOwner
+          Value: {{application_owner_tag}}
+        - Key: InfrastructureOwner 
+          Value: {{infrastructure_owner_tag}}
+  

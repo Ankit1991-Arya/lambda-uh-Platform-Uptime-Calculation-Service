@@ -1,0 +1,91 @@
+name: Invoke AWS Lambda
+
+on:
+  workflow_dispatch:
+    inputs:
+      ACCOUNT_ALIAS:
+        type: choice
+        options:
+          - "mon-dev-na1"
+        required: true
+        description: Select Account Alias (e.g mon-dev-na1)
+      SERVICE_NAME:
+        description: 'The name of the service'
+        required: true
+      SERVICE_DESCRIPTION:
+        description: 'The description of the service'
+        required: true
+      SERVICE_OWNER_TEAM:
+        description: 'The owner team for the service'
+        required: true
+      SERVICE_OWNER_TEAM_POC:
+        description: 'The point of contact for the owner team'
+        required: true
+      COMMITTED_SLA:
+        description: 'Committed SLA percentage'
+        required: true
+      MONITORING_FREQUENCY:
+        description: 'The monitoring frequency'
+        required: true
+      REGION:
+        description: 'AWS Region for the Lambda function'
+        required: true
+        default: 'us-west-2'
+      IS_GLOBAL_SERVICE:
+        description: 'Is the service global or not'
+        required: true
+      PARENT_SERVICE_ID:
+        description: 'Parent service ID (optional)'
+        required: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  invoke_lambda:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print ACCOUNT_ALIAS
+        run: echo "ACCOUNT_ALIAS=${{ github.event.inputs.ACCOUNT_ALIAS }}"
+        
+      - name: Set environment variables
+        id: set-env
+        run: |
+          alias=${{ github.event.inputs.account_alias }}
+          production_alias=$(jq -r --arg alias "$alias" '.[$alias].alias' env-mappings.json)
+          account_id=$(jq -r --arg alias "$alias" '.[$alias]."account-id"' env-mappings.json)
+          region=$(jq -r --arg alias "$alias" '.[$alias]."region-code"' env-mappings.json)
+          echo "AWS_ACCOUNT_ID=$account_id" >> $GITHUB_ENV
+          echo "AWS_REGION=$region" >> $GITHUB_ENV
+          echo "ACCOUNT_ALIAS=$production_alias" >> $GITHUB_ENV
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/ServiceAccess-sre-uptime-calculation-mon-role
+          aws-region: ${{ env.AWS_REGION }}
+      
+      - name: Invoke AWS Lambda
+        run: |
+          aws lambda invoke \
+            --function-name uptime-lambda-schedular \
+            --cli-binary-format raw-in-base64-out \
+            --payload '{
+            "service_name": "${{ github.event.inputs.SERVICE_NAME }}",
+            "service_description": "${{ github.event.inputs.SERVICE_DESCRIPTION }}",
+            "parent_service_id": "${{ github.event.inputs.PARENT_SERVICE_ID }}",
+            "service_owner_team": "${{ github.event.inputs.SERVICE_OWNER_TEAM }}",
+            "service_owner_team_POC": "${{ github.event.inputs.SERVICE_OWNER_TEAM_POC }}",
+            "committed_sla": "${{ github.event.inputs.COMMITTED_SLA }}",
+            "monitoring_frequency": "${{ github.event.inputs.MONITORING_FREQUENCY }}",
+            "region": "${{ github.event.inputs.REGION }}",
+            "isGlobalService": "${{ github.event.inputs.IS_GLOBAL_SERVICE }}"
+          }' \
+          response.json
+      - name: print Lambda response
+        run: |
+          cat response.json

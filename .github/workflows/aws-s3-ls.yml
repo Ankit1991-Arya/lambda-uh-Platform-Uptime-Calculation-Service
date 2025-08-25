@@ -1,0 +1,45 @@
+name: List S3 Buckets
+
+on:
+  workflow_dispatch:
+    inputs:
+      ACCOUNT_ALIAS:
+        type: choice
+        options:
+          - "mon-dev-na1"
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  list_s3:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print ACCOUNT_ALIAS
+        run: echo "ACCOUNT_ALIAS=${{ github.event.inputs.ACCOUNT_ALIAS }}"
+        
+      - name: Set environment variables
+        id: set-env
+        run: |
+          alias=${{ github.event.inputs.account_alias }}
+          production_alias=$(jq -r --arg alias "$alias" '.[$alias].alias' env-mappings.json)
+          account_id=$(jq -r --arg alias "$alias" '.[$alias]."account-id"' env-mappings.json)
+          region=$(jq -r --arg alias "$alias" '.[$alias]."region-code"' env-mappings.json)
+          echo "AWS_ACCOUNT_ID=$account_id" >> $GITHUB_ENV
+          echo "AWS_REGION=$region" >> $GITHUB_ENV
+          echo "ACCOUNT_ALIAS=$production_alias" >> $GITHUB_ENV
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/ServiceAccess-sre-uptime-calculation-mon-role
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: List S3 Buckets
+        run: aws s3 ls
+
